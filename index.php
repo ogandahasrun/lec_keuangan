@@ -1,5 +1,6 @@
 <?php
 session_start();
+ob_start();
 require_once 'koneksi.php';
 
 // Redirect if not logged in
@@ -7,6 +8,47 @@ if (!isset($_SESSION['username'])) {
     header("Location: login.php");
     exit;
 }
+
+/**
+ * Cek hak akses ubah harga obat:
+ * Diizinkan untuk Admin Utama (tabel `admin`) atau pegawai dengan `hak_akses.keuangan = '1'`.
+ */
+function cekRoleAksesKeuangan(mysqli $koneksi, string $username): array {
+    $is_admin = false;
+    $is_keuangan = false;
+
+    $stmtAdm = $koneksi->prepare("SELECT 1 FROM admin WHERE aes_decrypt(usere, 'nur') = ? LIMIT 1");
+    if ($stmtAdm) {
+        $stmtAdm->bind_param("s", $username);
+        $stmtAdm->execute();
+        $resAdm = $stmtAdm->get_result();
+        if ($resAdm && $resAdm->num_rows > 0) {
+            $is_admin = true;
+        }
+        $stmtAdm->close();
+    }
+
+    $stmtHak = $koneksi->prepare("SELECT 1 FROM hak_akses WHERE nik = ? AND keuangan = '1' LIMIT 1");
+    if ($stmtHak) {
+        $stmtHak->bind_param("s", $username);
+        $stmtHak->execute();
+        $resHak = $stmtHak->get_result();
+        if ($resHak && $resHak->num_rows > 0) {
+            $is_keuangan = true;
+        }
+        $stmtHak->close();
+    }
+
+    return [
+        'is_admin'    => $is_admin,
+        'is_keuangan' => $is_keuangan,
+        'allowed'     => ($is_admin || $is_keuangan),
+    ];
+}
+
+$akses_keuangan = cekRoleAksesKeuangan($koneksi, $_SESSION['username']);
+$can_ubah_harga_obat = $akses_keuangan['allowed'];
+$user_role_label = $akses_keuangan['is_admin'] ? 'Admin Utama' : ($akses_keuangan['is_keuangan'] ? 'Keuangan' : 'User');
 
 $page = isset($_GET['page']) ? $_GET['page'] : 'dashboard';
 $nama_lengkap = $_SESSION['nama_lengkap'] ?? $_SESSION['username'];
@@ -68,6 +110,12 @@ $nama_lengkap = $_SESSION['nama_lengkap'] ?? $_SESSION['username'];
             <a href="?page=kontrol_open_billing" class="nav-item <?= $page === 'kontrol_open_billing' ? 'active' : '' ?>">
                 <i class="fas fa-history"></i> Kontrol Open Billing
             </a>
+
+            <?php if ($can_ubah_harga_obat): ?>
+            <a href="?page=ubah_harga_obat" class="nav-item <?= $page === 'ubah_harga_obat' ? 'active' : '' ?>">
+                <i class="fas fa-tags"></i> Ubah Harga Obat
+            </a>
+            <?php endif; ?>
         </div>
         
         <div class="sidebar-footer">
@@ -77,7 +125,7 @@ $nama_lengkap = $_SESSION['nama_lengkap'] ?? $_SESSION['username'];
                 </div>
                 <div class="user-details">
                     <span class="user-name" title="<?= htmlspecialchars($nama_lengkap) ?>"><?= htmlspecialchars($nama_lengkap) ?></span>
-                    <span class="user-role">User</span>
+                    <span class="user-role"><?= htmlspecialchars($user_role_label) ?></span>
                 </div>
             </div>
             <a href="logout.php" class="logout-btn">
@@ -91,7 +139,7 @@ $nama_lengkap = $_SESSION['nama_lengkap'] ?? $_SESSION['username'];
         <?php
             // Router sederhana
             $pages_dir = 'pages';
-            $allowed_pages = ['dashboard', 'ppn_obat', 'hutang_medis', 'penjualan_bebas', 'stok_farmasi_per_tanggal', 'hitung_jasa', 'pendapatan_billing', 'umbal', 'kontrol_open_billing'];
+            $allowed_pages = ['dashboard', 'ppn_obat', 'hutang_medis', 'penjualan_bebas', 'stok_farmasi_per_tanggal', 'hitung_jasa', 'pendapatan_billing', 'umbal', 'kontrol_open_billing', 'ubah_harga_obat'];
             
             if (in_array($page, $allowed_pages)) {
                 if ($page === 'dashboard') {

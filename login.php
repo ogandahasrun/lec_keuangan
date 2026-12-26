@@ -16,7 +16,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!empty($username) && !empty($password)) {
         
-        $login_ok    = false;
+        $login_ok       = false;
+        $is_admin_login = false;
 
         // Cek tabel 'user' SIMKES Khanza
         $stmt = $koneksi->prepare("SELECT id_user FROM user
@@ -44,7 +45,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt_adm->execute();
                 $res_adm = $stmt_adm->get_result();
                 if ($res_adm && $res_adm->num_rows > 0) {
-                    $login_ok = true;
+                    $login_ok       = true;
+                    $is_admin_login = true;
                 }
                 $stmt_adm->close();
             }
@@ -52,6 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($login_ok) {
             $_SESSION['username'] = $username;
+            $_SESSION['is_admin'] = $is_admin_login;
             
             // Ambil nama lengkap dari tabel pegawai
             $stmtPeg = $koneksi->prepare("SELECT nama FROM pegawai WHERE nik = ? LIMIT 1");
