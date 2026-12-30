@@ -324,6 +324,7 @@ $(document.body).ready(function() {
                     "previous": "Kembali"
                 }
             },
+            "lengthMenu": [[10, 25, 50, 100, -1], [10, 25, 50, 100, "Semua"]],
             "pageLength": 50,
             "order": [[2, "asc"]]
         });
